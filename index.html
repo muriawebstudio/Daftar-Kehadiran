@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Absensi Kehadiran</title>
+  <style>
+    :root {
+      --primary-color: #007bff;
+      --bg-color: #f4f6f9;
+      --card-bg: #ffffff;
+      --text-color: #333333;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+      box-sizing: border-box;
+    }
+
+    .container {
+      background-color: var(--card-bg);
+      padding: 30px;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      width: 100%;
+      max-width: 450px;
+    }
+
+    h2 {
+      text-align: center;
+      margin-top: 0;
+      margin-bottom: 24px;
+      color: #1a1a1a;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+
+    select, input[type="text"] {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 1rem;
+      box-sizing: border-box;
+      transition: border-color 0.2s;
+    }
+
+    select:focus, input[type="text"]:focus {
+      outline: none;
+      border-color: var(--primary-color);
+    }
+
+    select:disabled {
+      background-color: #e9ecef;
+      cursor: not-allowed;
+    }
+
+    #keteranganContainer {
+      display: none;
+    }
+
+    button {
+      width: 100%;
+      padding: 12px;
+      background-color: var(--primary-color);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+
+    button:hover {
+      background-color: #0056b3;
+    }
+
+    button:disabled {
+      background-color: #a0c4ff;
+      cursor: not-allowed;
+    }
+
+    .pesan {
+      margin-top: 15px;
+      text-align: center;
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    .pesan.sukses { color: #28a745; }
+    .pesan.gagal { color: #dc3545; }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h2>Form Absensi Kehadiran</h2>
+    
+    <form id="formAbsensi">
+      <!-- 1. Dropdown Kelompok (Kolom E) -->
+      <div class="form-group">
+        <label for="kelompok">Pilih Kelompok:</label>
+        <select id="kelompok" required>
+          <option value="">-- Memuat Kelompok... --</option>
+        </select>
+      </div>
+
+      <!-- 2. Dropdown Nama (Kolom D) berdasarkan Kelompok -->
+      <div class="form-group">
+        <label for="nama">Pilih Nama:</label>
+        <select id="nama" required disabled>
+          <option value="">-- Pilih Kelompok Terlebih Dahulu --</option>
+        </select>
+      </div>
+
+      <!-- 3. Dropdown Kehadiran (Hadir / Tidak) -->
+      <div class="form-group">
+        <label for="status">Status Kehadiran:</label>
+        <select id="status" required>
+          <option value="Hadir">Hadir</option>
+          <option value="Tidak">Tidak</option>
+        </select>
+      </div>
+
+      <!-- Input Keterangan (Wajib jika memilih Tidak) -->
+      <div class="form-group" id="keteranganContainer">
+        <label for="keterangan">Keterangan (Izin/Sakit/Alasan):</label>
+        <input type="text" id="keterangan" placeholder="Contoh: Sakit demam / Ada keperluan keluarga">
+      </div>
+
+      <button type="submit" id="btnKirim">Kirim Absensi</button>
+    </form>
+
+    <div id="pesanStatus" class="pesan"></div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // SESUAIKAN SCRIPT_URL DENGAN AKHIRAN ?day=2 ATAU ?day=3 DI MASING-MASING LINK
+    // =========================================================================
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxPdkP1E9RqNPDyKMNKQ5URiHNNUYVucmEICO-gJJGw7HW_0dKxyFvtovVCzxPL7h0j/exec?day=2";
+
+    let dataMaster = {};
+
+    const elKelompok = document.getElementById("kelompok");
+    const elNama = document.getElementById("nama");
+    const elStatus = document.getElementById("status");
+    const elKetContainer = document.getElementById("keteranganContainer");
+    const elKeterangan = document.getElementById("keterangan");
+    const elForm = document.getElementById("formAbsensi");
+    const elBtn = document.getElementById("btnKirim");
+    const elPesan = document.getElementById("pesanStatus");
+
+    // 1. Ambil data Kelompok (Kolom E) & Nama (Kolom D) saat pertama kali halaman dimuat
+    fetch(SCRIPT_URL)
+      .then(response => response.json())
+      .then(data => {
+        if (data.error) {
+          elKelompok.innerHTML = `<option value="">Error: ${data.error}</option>`;
+          return;
+        }
+
+        dataMaster = data;
+        elKelompok.innerHTML = '<option value="">-- Pilih Kelompok --</option>';
+
+        Object.keys(dataMaster).forEach(kelompok => {
+          const opt = document.createElement("option");
+          opt.value = kelompok;
+          opt.textContent = kelompok;
+          elKelompok.appendChild(opt);
+        });
+      })
+      .catch(err => {
+        elKelompok.innerHTML = '<option value="">Gagal memuat data</option>';
+        tampilkanPesan("Gagal terhubung ke server backend.", "gagal");
+      });
+
+    // 2. Filter Nama (Kolom D) secara otomatis berdasarkan Kelompok (Kolom E) yang dipilih
+    elKelompok.addEventListener("change", function () {
+      const kelompokPilihan = this.value;
+      elNama.innerHTML = '<option value="">-- Pilih Nama --</option>';
+
+      if (kelompokPilihan && dataMaster[kelompokPilihan]) {
+        dataMaster[kelompokPilihan].forEach(nama => {
+          const opt = document.createElement("option");
+          opt.value = nama;
+          opt.textContent = nama;
+          elNama.appendChild(opt);
+        });
+        elNama.disabled = false;
+      } else {
+        elNama.disabled = true;
+      }
+    });
+
+    // 3. Tampilkan/Sembunyikan input Keterangan berdasarkan Status Kehadiran
+    elStatus.addEventListener("change", function () {
+      if (this.value === "Tidak") {
+        elKetContainer.style.display = "block";
+        elKeterangan.required = true;
+      } else {
+        elKetContainer.style.display = "none";
+        elKeterangan.required = false;
+        elKeterangan.value = "";
+      }
+    });
+
+    // 4. Kirim data absensi yang akan ditulis langsung ke Kolom F di Spreadsheet
+    elForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+
+      elBtn.disabled = true;
+      elBtn.textContent = "Mengirim...";
+      tampilkanPesan("", "");
+
+      const payload = {
+        nama: elNama.value,
+        status: elStatus.value,
+        keterangan: elKeterangan.value.trim()
+      };
+
+      fetch(SCRIPT_URL, {
+        method: "POST",
+        body: JSON.stringify(payload)
+      })
+      .then(res => res.json())
+      .then(res => {
+        if (res.status === "success") {
+          tampilkanPesan("Absensi berhasil dicatat!", "sukses");
+          elForm.reset();
+          elNama.disabled = true;
+          elKetContainer.style.display = "none";
+        } else {
+          tampilkanPesan("Nama tidak ditemukan di spreadsheet.", "gagal");
+        }
+      })
+      .catch(err => {
+        tampilkanPesan("Terjadi kesalahan saat mengirim data.", "gagal");
+      })
+      .finally(() => {
+        elBtn.disabled = false;
+        elBtn.textContent = "Kirim Absensi";
+      });
+    });
+
+    function tampilkanPesan(teks, tipe) {
+      elPesan.textContent = teks;
+      elPesan.className = `pesan ${tipe}`;
+    }
+  </script>
+
+</body>
+</html>
